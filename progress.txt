@@ -500,3 +500,19 @@ uvicorn pv_backtest.api.app:app --port 8000
   - Style analysis tables use st.expander() for collapsible display as they contain detailed breakdowns
   - The placeholder message now mentions only US-014 – US-016 for remaining tables
 ---
+
+## 2026-02-17 - US-014
+- Implemented Tables 7-10 section below Tables 1-6 in the results area
+- Table 7: Active return by asset — full width
+- Tables 8-9: Up vs down market analysis (P1 and P2) — side by side in two columns
+- Table 10: Comprehensive risk & return metrics (32 metrics × 3 entities) — full width
+- All tables rendered via render_table() using data from results['tables'] (0-indexed: indices 6-9)
+- Guard checks `len(_tables) >= 10` before rendering the section
+- Updated placeholder info message to reflect remaining stories (US-015 – US-016)
+- mypy typecheck passes
+- Files changed: frontend/app.py
+- **Learnings for future iterations:**
+  - Tables 7-10 follow the same pattern as Tables 1-6: guard → render with full-width or st.columns(2)
+  - No expanders needed for this section — all tables displayed directly
+  - The placeholder message now mentions only US-015 – US-016 for remaining tables
+---

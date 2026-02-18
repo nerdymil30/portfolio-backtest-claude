@@ -786,8 +786,26 @@ if "results" in st.session_state and st.session_state["results"] is not None:
         with st.expander("Portfolio 2 Style Analysis"):
             render_table(_tables[5])  # Table 6 (index 5)
 
+    # ------------------------------------------------------------------
+    # US-014 — Tables 7-10: Active return, market conditions, metrics
+    # ------------------------------------------------------------------
+
+    if len(_tables) >= 10:
+        # Table 7: Active return by asset — full width
+        render_table(_tables[6])  # Table 7 (index 6)
+
+        # Tables 8-9: Up vs down market analysis — side by side
+        mkt_col1, mkt_col2 = st.columns(2)
+        with mkt_col1:
+            render_table(_tables[7])  # Table 8 (index 7): P1 up/down market
+        with mkt_col2:
+            render_table(_tables[8])  # Table 9 (index 8): P2 up/down market
+
+        # Table 10: Comprehensive risk & return metrics — full width
+        render_table(_tables[9])  # Table 10 (index 9)
+
     st.markdown("---")
-    st.info("Additional tables will be rendered in upcoming stories (US-014 – US-016).")
+    st.info("Additional tables will be rendered in upcoming stories (US-015 – US-016).")
 
 elif "run_id" not in st.session_state:
     st.markdown("Configure and run a backtest")
