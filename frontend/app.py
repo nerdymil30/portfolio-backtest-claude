@@ -11,6 +11,7 @@ import streamlit as st
 
 from api_client import APIError, BacktestAPIClient
 from chart_utils import highcharts_to_plotly
+from table_utils import render_table
 
 st.set_page_config(
     page_title="PV Backtest Engine",
@@ -754,8 +755,39 @@ if "results" in st.session_state and st.session_state["results"] is not None:
             fig22 = highcharts_to_plotly(charts[21])  # Chart 22 (index 21)
             st.plotly_chart(fig22, use_container_width=True)
 
+    # ------------------------------------------------------------------
+    # US-013 — Tables 1-6: Holdings, performance summary, style analysis
+    # ------------------------------------------------------------------
+
+    _tables: list[dict[str, Any]] = _results.get("tables", [])
+
+    if len(_tables) >= 6:
+        st.markdown("---")
+        st.subheader("Tables")
+
+        # Tables 1-2: Portfolio holdings — side by side
+        tbl_col1, tbl_col2 = st.columns(2)
+        with tbl_col1:
+            render_table(_tables[0])  # Table 1 (index 0): P1 holdings
+        with tbl_col2:
+            render_table(_tables[1])  # Table 2 (index 1): P2 holdings
+
+        # Table 3: Performance summary — full width
+        render_table(_tables[2])  # Table 3 (index 2)
+
+        # Table 4: Trailing returns — full width
+        render_table(_tables[3])  # Table 4 (index 3)
+
+        # Table 5: P1 style analysis — in expander
+        with st.expander("Portfolio 1 Style Analysis"):
+            render_table(_tables[4])  # Table 5 (index 4)
+
+        # Table 6: P2 style analysis — in expander
+        with st.expander("Portfolio 2 Style Analysis"):
+            render_table(_tables[5])  # Table 6 (index 5)
+
     st.markdown("---")
-    st.info("Tables will be rendered in upcoming stories (US-012 – US-016).")
+    st.info("Additional tables will be rendered in upcoming stories (US-014 – US-016).")
 
 elif "run_id" not in st.session_state:
     st.markdown("Configure and run a backtest")
