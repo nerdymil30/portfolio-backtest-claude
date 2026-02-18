@@ -480,3 +480,23 @@ uvicorn pv_backtest.api.app:app --port 8000
   - Use `from table_utils import render_table, table_to_dataframe` in app.py for rendering tables in US-013+
   - `st.dataframe(df, hide_index=True)` provides clean table display without row indices
 ---
+
+## 2026-02-17 - US-013
+- Implemented Tables 1-6 section below the Charts in the main results area
+- Table 1 & 2: Portfolio holdings rendered side by side in two columns
+- Table 3: Performance summary displayed full width
+- Table 4: Trailing returns displayed full width
+- Table 5: P1 style analysis in a collapsible st.expander()
+- Table 6: P2 style analysis in a collapsible st.expander()
+- All tables rendered via render_table() using data from results['tables'] (0-indexed)
+- Added import of render_table from table_utils into app.py
+- Updated placeholder info message to reflect remaining stories (US-014 – US-016)
+- mypy typecheck passes
+- Files changed: frontend/app.py
+- **Learnings for future iterations:**
+  - Tables section guard checks `len(_tables) >= 6` before rendering — future table stories should extend this pattern
+  - render_table() handles caption display and empty table cases automatically
+  - Side-by-side tables use st.columns(2) with render_table() inside each column context
+  - Style analysis tables use st.expander() for collapsible display as they contain detailed breakdowns
+  - The placeholder message now mentions only US-014 – US-016 for remaining tables
+---

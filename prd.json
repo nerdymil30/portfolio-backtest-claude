@@ -247,7 +247,7 @@
         "Typecheck passes"
       ],
       "priority": 13,
-      "passes": false,
+      "passes": true,
       "notes": "Tables are 0-indexed in results['tables'] array: table 1 = index 0, etc."
     },
     {
