@@ -9,7 +9,7 @@ from typing import Any
 import pandas as pd
 import streamlit as st
 
-from api_client import BacktestAPIClient
+from api_client import APIError, BacktestAPIClient
 
 st.set_page_config(
     page_title="PV Backtest Engine",
@@ -327,13 +327,74 @@ with st.sidebar:
     run_clicked = st.button("Run Backtest", type="primary", use_container_width=True)
 
 # ---------------------------------------------------------------------------
+# Helpers — build API request payload
+# ---------------------------------------------------------------------------
+
+
+def _build_api_config(
+    p1: dict[str, Any],
+    p2: dict[str, Any],
+    benchmark: dict[str, Any],
+    start: str,
+    end: str,
+    amount: int,
+    inflation: bool,
+) -> dict[str, Any]:
+    """Convert UI-level config dicts into the BacktestConfig API payload."""
+
+    def _portfolio_payload(
+        portfolio: dict[str, Any], portfolio_id: str
+    ) -> dict[str, Any]:
+        # Convert percentage allocations (e.g. 40.0) to decimals (0.40)
+        allocs = {
+            str(k): v / 100.0 for k, v in portfolio["allocations"].items()
+        }
+        strategy = str(portfolio.get("rebalance", "None")).lower()
+        return {
+            "portfolio_id": portfolio_id,
+            "name": portfolio.get("name", portfolio_id),
+            "target_allocations": allocs,
+            "rebalance": {"strategy": strategy},
+            "dividends": {"reinvest": True},
+            "transaction_costs": {"buy_bps": 0, "sell_bps": 0},
+        }
+
+    return {
+        "portfolios": [
+            _portfolio_payload(p1, "p1"),
+            _portfolio_payload(p2, "p2"),
+        ],
+        "benchmark": benchmark,
+        "initial_amount": amount,
+        "start_date": start,
+        "end_date": end,
+        "frequency": "ME",
+        "inflation_adjusted": inflation,
+        "cash_flows": [],
+        "data": {
+            "nav_history": "nav_history.parquet",
+            "metadata": "metadata.parquet",
+            "cpi": None,
+            "risk_free": None,
+        },
+    }
+
+
+# ---------------------------------------------------------------------------
 # Main Area
 # ---------------------------------------------------------------------------
 
 st.title("PV Backtest Engine")
 
+_CONNECTION_ERROR_MSG = (
+    "Could not connect to the backend API. "
+    "Start it with:\n\n"
+    "```\nuvicorn pv_backtest.api.app:app --port 8000\n```"
+)
+
 if run_clicked:
-    st.session_state["config"] = {
+    # Build config from sidebar state
+    ui_config: dict[str, Any] = {
         "p1": p1_config,
         "p2": p2_config,
         "benchmark": {"scheme_code": bench_code, "name": bench_name},
@@ -342,6 +403,80 @@ if run_clicked:
         "initial_amount": initial_amount,
         "inflation_adjusted": inflation_adjusted,
     }
-    st.info("Backtest configuration saved. (Run flow will be implemented in US-005.)")
+    st.session_state["config"] = ui_config
 
-st.markdown("Configure and run a backtest")
+    api_config = _build_api_config(
+        p1=p1_config,
+        p2=p2_config,
+        benchmark={"scheme_code": bench_code, "name": bench_name},
+        start=str(start_date),
+        end=str(end_date),
+        amount=initial_amount,
+        inflation=inflation_adjusted,
+    )
+
+    # ---- Step 1: Validate ----
+    try:
+        validation = _api_client.validate(api_config)
+    except APIError as exc:
+        st.error(f"Validation error: {exc}")
+        validation = None
+    except Exception as exc:
+        st.error(f"Unexpected error during validation: {exc}")
+        validation = None
+
+    if validation is None:
+        st.error(_CONNECTION_ERROR_MSG)
+    elif not validation.get("is_valid", False):
+        for err in validation.get("errors", []):
+            st.error(err)
+        for warn in validation.get("warnings", []):
+            st.warning(warn)
+    else:
+        # Show any warnings even on success
+        for warn in validation.get("warnings", []):
+            st.warning(warn)
+
+        # ---- Step 2: Run backtest ----
+        try:
+            with st.spinner("Running backtest..."):
+                run_response = _api_client.run_backtest(api_config)
+        except APIError as exc:
+            st.error(f"Backtest failed: {exc}")
+            run_response = None
+        except Exception as exc:
+            st.error(f"Unexpected error: {exc}")
+            run_response = None
+
+        if run_response is None:
+            st.error(_CONNECTION_ERROR_MSG)
+        else:
+            run_id = run_response.get("run_id", "")
+            st.session_state["run_id"] = run_id
+
+            # ---- Step 3: Fetch results ----
+            try:
+                results = _api_client.get_results(run_id)
+            except APIError as exc:
+                st.error(f"Failed to fetch results: {exc}")
+                results = None
+            except Exception as exc:
+                st.error(f"Unexpected error fetching results: {exc}")
+                results = None
+
+            if results is None:
+                st.error(_CONNECTION_ERROR_MSG)
+            else:
+                st.session_state["results"] = results
+                st.success("Backtest completed successfully!")
+
+# ---------------------------------------------------------------------------
+# Display results (if available in session state)
+# ---------------------------------------------------------------------------
+
+if "results" in st.session_state and st.session_state["results"] is not None:
+    st.markdown("---")
+    st.subheader("Results")
+    st.info("Charts and tables will be rendered in upcoming stories (US-006 – US-016).")
+elif "run_id" not in st.session_state:
+    st.markdown("Configure and run a backtest")
