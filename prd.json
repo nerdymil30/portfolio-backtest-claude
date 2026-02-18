@@ -171,7 +171,7 @@
         "Typecheck passes"
       ],
       "priority": 9,
-      "passes": false,
+      "passes": true,
       "notes": "Charts 5-12 use placeholder/stub data from the engine. Just render whatever the API returns."
     },
     {

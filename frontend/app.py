@@ -651,8 +651,52 @@ if "results" in st.session_state and st.session_state["results"] is not None:
         fig4 = highcharts_to_plotly(charts[3])  # Chart 4 (index 3)
         st.plotly_chart(fig4, use_container_width=True)
 
+    # ------------------------------------------------------------------
+    # US-009 — Charts 5-12: Style and sector analysis
+    # ------------------------------------------------------------------
+
+    if len(charts) >= 12:
+        st.markdown("---")
+        st.subheader("Style & Sector Analysis")
+
+        # Charts 5-6 (P1 Style) and 10-11 (P2 Style) — 2-column layout
+        # Row 1: Chart 5 (P1 Style Allocation) | Chart 10 (P2 Style Allocation)
+        style_col1, style_col2 = st.columns(2)
+        with style_col1:
+            fig5 = highcharts_to_plotly(charts[4])  # Chart 5 (index 4)
+            st.plotly_chart(fig5, use_container_width=True)
+        with style_col2:
+            fig10 = highcharts_to_plotly(charts[9])  # Chart 10 (index 9)
+            st.plotly_chart(fig10, use_container_width=True)
+
+        # Row 2: Chart 6 (P1 Market Cap) | Chart 11 (P2 Market Cap)
+        cap_col1, cap_col2 = st.columns(2)
+        with cap_col1:
+            fig6 = highcharts_to_plotly(charts[5])  # Chart 6 (index 5)
+            st.plotly_chart(fig6, use_container_width=True)
+        with cap_col2:
+            fig11 = highcharts_to_plotly(charts[10])  # Chart 11 (index 10)
+            st.plotly_chart(fig11, use_container_width=True)
+
+        # Chart 7: P1 Equity Sectors horizontal bar — full width
+        fig7 = highcharts_to_plotly(charts[6])  # Chart 7 (index 6)
+        st.plotly_chart(fig7, use_container_width=True)
+
+        # Charts 8-9: P1 FI Credit Quality and FI Maturity — side by side
+        fi_col1, fi_col2 = st.columns(2)
+        with fi_col1:
+            fig8 = highcharts_to_plotly(charts[7])  # Chart 8 (index 7)
+            st.plotly_chart(fig8, use_container_width=True)
+        with fi_col2:
+            fig9 = highcharts_to_plotly(charts[8])  # Chart 9 (index 8)
+            st.plotly_chart(fig9, use_container_width=True)
+
+        # Chart 12: P2 Equity Sectors horizontal bar — full width
+        fig12 = highcharts_to_plotly(charts[11])  # Chart 12 (index 11)
+        st.plotly_chart(fig12, use_container_width=True)
+
     st.markdown("---")
-    st.info("Additional charts (5-22) and tables will be rendered in upcoming stories (US-009 – US-016).")
+    st.info("Additional charts (13-22) and tables will be rendered in upcoming stories (US-010 – US-016).")
 
 elif "run_id" not in st.session_state:
     st.markdown("Configure and run a backtest")

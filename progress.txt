@@ -416,3 +416,17 @@ uvicorn pv_backtest.api.app:app --port 8000
   - Side-by-side charts use st.columns(2) with chart rendering inside each column context
   - The placeholder info message at the bottom should be updated as each chart/table story is completed
 ---
+
+## 2026-02-17 - US-009
+- Implemented Charts 5-12 (Style & Sector Analysis) below the Charts 1-4 section
+- Chart layout: Charts 5+10 (style pies) side by side, Charts 6+11 (market cap pies) side by side, Chart 7 (P1 sectors bar) full width, Charts 8+9 (FI credit/maturity) side by side, Chart 12 (P2 sectors bar) full width
+- All charts rendered via highcharts_to_plotly() from results['charts'] (0-indexed: indices 4-11)
+- Guard checks `len(charts) >= 12` before rendering the section
+- Updated placeholder info message to reflect remaining stories (US-010 – US-016)
+- mypy typecheck passes
+- Files changed: frontend/app.py
+- **Learnings for future iterations:**
+  - P1 charts (5-9) and P2 charts (10-12) are interleaved in the layout to show P1/P2 comparisons side by side
+  - The guard pattern continues: `len(charts) >= N` where N is the highest chart index + 1 needed
+  - Charts 5-12 use placeholder/stub data from the engine — they render whatever the API provides
+---
