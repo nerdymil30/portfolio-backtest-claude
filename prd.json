@@ -131,7 +131,7 @@
         "Typecheck passes"
       ],
       "priority": 7,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {
@@ -150,7 +150,7 @@
         "Typecheck passes"
       ],
       "priority": 8,
-      "passes": false,
+      "passes": true,
       "notes": "Charts are 0-indexed in results['charts'] array: chart 1 = index 0, chart 2 = index 1, etc."
     },
     {

@@ -10,6 +10,7 @@ import pandas as pd
 import streamlit as st
 
 from api_client import APIError, BacktestAPIClient
+from chart_utils import highcharts_to_plotly
 
 st.set_page_config(
     page_title="PV Backtest Engine",
@@ -623,8 +624,35 @@ if "results" in st.session_state and st.session_state["results"] is not None:
         is_benchmark=True,
     )
 
+    # ------------------------------------------------------------------
+    # US-008 — Charts 1-4: Allocation pies, growth, annual returns
+    # ------------------------------------------------------------------
+
+    charts: list[dict[str, Any]] = _results.get("charts", [])
+
+    if len(charts) >= 4:
+        st.markdown("---")
+        st.subheader("Charts")
+
+        # Charts 1-2: Allocation pie charts side by side
+        pie_col1, pie_col2 = st.columns(2)
+        with pie_col1:
+            fig1 = highcharts_to_plotly(charts[0])  # Chart 1 (index 0)
+            st.plotly_chart(fig1, use_container_width=True)
+        with pie_col2:
+            fig2 = highcharts_to_plotly(charts[1])  # Chart 2 (index 1)
+            st.plotly_chart(fig2, use_container_width=True)
+
+        # Chart 3: Portfolio growth line chart — full width
+        fig3 = highcharts_to_plotly(charts[2])  # Chart 3 (index 2)
+        st.plotly_chart(fig3, use_container_width=True)
+
+        # Chart 4: Annual returns grouped bar chart — full width
+        fig4 = highcharts_to_plotly(charts[3])  # Chart 4 (index 3)
+        st.plotly_chart(fig4, use_container_width=True)
+
     st.markdown("---")
-    st.info("Charts and tables will be rendered in upcoming stories (US-007 – US-016).")
+    st.info("Additional charts (5-22) and tables will be rendered in upcoming stories (US-009 – US-016).")
 
 elif "run_id" not in st.session_state:
     st.markdown("Configure and run a backtest")

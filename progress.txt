@@ -379,3 +379,40 @@ uvicorn pv_backtest.api.app:app --port 8000
   - Header cells are dicts with "text" key; body_rows cells are plain strings
   - CAGR delta is computed by parsing the "%" suffix from both portfolio and benchmark CAGR values
 ---
+
+## 2026-02-17 - US-007
+- Created frontend/chart_utils.py with highcharts_to_plotly() conversion function
+- Handles 6 chart types: pie (go.Pie), line/spline (go.Scatter mode='lines'), column (go.Bar vertical), bar (go.Bar horizontal), area/areaspline (go.Scatter fill='tozeroy')
+- Dual-axis support via make_subplots(specs=[[{"secondary_y": True}]]) — series with yAxis=1 go to secondary_y
+- Date.UTC string parsing: regex extracts "Date.UTC(year, month0, day)" → datetime (month+1 for 0-indexed JS months)
+- Also handles millisecond timestamps via pd.to_datetime(val, unit='ms')
+- xAxis.categories mapped to x-axis labels when data uses index-based x values
+- Reversed y-axis support for drawdown charts (yAxis.reversed → autorange="reversed")
+- Graceful fallback: on any exception, returns figure with red error text annotation
+- mypy typecheck passes (plotly imports need `# type: ignore[import-untyped]`)
+- Files changed: frontend/chart_utils.py
+- **Learnings for future iterations:**
+  - Plotly has no py.typed marker — must use `# type: ignore[import-untyped]` on imports for mypy
+  - Highcharts dates are strings "Date.UTC(2020, 0, 31)" not JS timestamps — need regex parsing
+  - Pie chart data is [{name, y}], line/area is [[Date.UTC(...), value]], column/bar is [value] with categories
+  - Dual-axis detected by isinstance(yAxis, list) with len >= 2
+  - Series-level "type" overrides chart-level "type" — important for mixed charts
+  - Use `from chart_utils import highcharts_to_plotly` in app.py for rendering charts in US-008+
+---
+
+## 2026-02-17 - US-008
+- Implemented Charts 1-4 section below the summary dashboard in the main results area
+- Chart 1 & 2: Portfolio allocation pie charts rendered side by side in two columns
+- Chart 3: Portfolio growth line chart rendered full width
+- Chart 4: Annual returns grouped bar chart rendered full width
+- All charts rendered via highcharts_to_plotly() using data from results['charts'] (0-indexed)
+- Added import of highcharts_to_plotly from chart_utils into app.py
+- Replaced placeholder info message with actual charts section + updated placeholder for remaining stories
+- mypy typecheck passes
+- Files changed: frontend/app.py
+- **Learnings for future iterations:**
+  - Charts section guard checks `len(charts) >= 4` before rendering — future chart stories should extend this pattern
+  - st.plotly_chart(fig, use_container_width=True) is the standard pattern for rendering charts
+  - Side-by-side charts use st.columns(2) with chart rendering inside each column context
+  - The placeholder info message at the bottom should be updated as each chart/table story is completed
+---
