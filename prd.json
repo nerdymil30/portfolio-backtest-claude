@@ -74,7 +74,7 @@
         "Typecheck passes"
       ],
       "priority": 4,
-      "passes": false,
+      "passes": true,
       "notes": "Preset rebalance types: P01=quarterly, P02=quarterly, P03=annual, P04=quarterly, P05=annual, P06=none, P07=quarterly, P08=annual, P09=quarterly, P10=quarterly"
     },
     {

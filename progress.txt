@@ -324,3 +324,20 @@ uvicorn pv_backtest.api.app:app --port 8000
   - The "All" category option aggregates across all mapped categories, not all rows in the parquet
   - render_portfolio_builder returns config dict that downstream stories (US-004, US-005) will consume
 ---
+
+## 2026-02-17 - US-004
+- Added preset dropdown at top of sidebar with 6 options: Custom + 5 strategy pairs
+- All 10 preset portfolios defined with exact scheme codes and allocations from portfolio_analysis/run_analysis.py
+- Selecting a preset overrides both portfolio configs (name, allocations, rebalance strategy)
+- Added benchmark section: scheme code number input (default 100484) + name text input (default "Nifty 50 Index")
+- Added settings section: start date (2015-01-01), end date (2025-12-31), initial amount (1,000,000), inflation adjusted checkbox
+- Added "Run Backtest" primary button at bottom of sidebar
+- Run button saves full config to st.session_state["config"] for US-005 to consume
+- mypy typecheck passes
+- Files changed: frontend/app.py
+- **Learnings for future iterations:**
+  - Preset allocations use percentage floats (40.0) in the UI but must be converted to decimals (0.40) when building API request in US-005
+  - Rebalance strategy values in presets match REBALANCE_OPTIONS display strings ("None", "Quarterly", "Annual") — must be lowercased for API
+  - The preset override pattern: render widgets first (for Custom mode), then overwrite p1_config/p2_config if preset is active
+  - st.date_input returns date objects — must str() them for JSON serialization
+---

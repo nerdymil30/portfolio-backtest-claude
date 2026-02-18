@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +35,78 @@ CATEGORY_MAP: dict[str, str] = {
 }
 
 REBALANCE_OPTIONS = ["None", "Monthly", "Quarterly", "Annual"]
+
+# ---------------------------------------------------------------------------
+# Preset definitions
+# ---------------------------------------------------------------------------
+
+# Each preset pair: (display_name, p1_def, p2_def, benchmark_code, benchmark_name)
+# p1_def / p2_def: (name, {scheme_code_str: alloc_pct, ...}, rebalance_strategy)
+
+PresetPortfolio = dict[str, Any]  # name, allocations, rebalance
+
+PRESET_PORTFOLIOS: dict[str, PresetPortfolio] = {
+    "P01": {
+        "name": "Large Cap Stalwarts",
+        "allocations": {"102000": 40.0, "101635": 30.0, "100475": 30.0},
+        "rebalance": "Quarterly",
+    },
+    "P02": {
+        "name": "Small Cap Rockets",
+        "allocations": {"100177": 40.0, "103360": 30.0, "102875": 30.0},
+        "rebalance": "Quarterly",
+    },
+    "P03": {
+        "name": "Deep Value",
+        "allocations": {"100254": 40.0, "103098": 30.0, "101672": 30.0},
+        "rebalance": "Annual",
+    },
+    "P04": {
+        "name": "Flexi Growth",
+        "allocations": {"100520": 35.0, "100669": 35.0, "103166": 30.0},
+        "rebalance": "Quarterly",
+    },
+    "P05": {
+        "name": "ELSS Tax Savers",
+        "allocations": {"100175": 35.0, "100354": 35.0, "101979": 30.0},
+        "rebalance": "Annual",
+    },
+    "P06": {
+        "name": "Passive Index",
+        "allocations": {"100484": 34.0, "100822": 33.0, "102272": 33.0},
+        "rebalance": "None",
+    },
+    "P07": {
+        "name": "Mid Cap Dynamos",
+        "allocations": {"101065": 35.0, "101539": 30.0, "102528": 35.0},
+        "rebalance": "Quarterly",
+    },
+    "P08": {
+        "name": "Aggressive Hybrid",
+        "allocations": {"100356": 35.0, "103155": 35.0, "100081": 30.0},
+        "rebalance": "Annual",
+    },
+    "P09": {
+        "name": "Multi Cap Blend",
+        "allocations": {"100631": 35.0, "101228": 35.0, "101161": 30.0},
+        "rebalance": "Quarterly",
+    },
+    "P10": {
+        "name": "Concentrated Focused",
+        "allocations": {"103309": 35.0, "102756": 35.0, "104637": 30.0},
+        "rebalance": "Quarterly",
+    },
+}
+
+PRESET_PAIRS: list[tuple[str, str, str]] = [
+    ("Large Cap vs Small Cap", "P01", "P02"),
+    ("Deep Value vs Flexi Growth", "P03", "P04"),
+    ("ELSS vs Passive Index", "P05", "P06"),
+    ("Mid Cap vs Aggressive Hybrid", "P07", "P08"),
+    ("Multi Cap vs Concentrated Focused", "P09", "P10"),
+]
+
+PRESET_OPTIONS = ["Custom"] + [p[0] for p in PRESET_PAIRS]
 
 # ---------------------------------------------------------------------------
 # Helpers — scheme data loading
@@ -172,6 +245,21 @@ def render_portfolio_builder(
 
 
 # ---------------------------------------------------------------------------
+# Preset helpers
+# ---------------------------------------------------------------------------
+
+
+def _get_preset_config(
+    preset_name: str,
+) -> tuple[PresetPortfolio, PresetPortfolio] | None:
+    """Return (p1_config, p2_config) for a named preset, or None for Custom."""
+    for display, p1_key, p2_key in PRESET_PAIRS:
+        if display == preset_name:
+            return PRESET_PORTFOLIOS[p1_key], PRESET_PORTFOLIOS[p2_key]
+    return None
+
+
+# ---------------------------------------------------------------------------
 # Sidebar
 # ---------------------------------------------------------------------------
 
@@ -180,12 +268,80 @@ scheme_df = load_scheme_data()
 with st.sidebar:
     st.header("Configuration")
 
+    # --- Preset selector ---
+    preset = st.selectbox("Preset", options=PRESET_OPTIONS, key="preset_selector")
+
+    preset_active = preset != "Custom"
+    preset_configs = _get_preset_config(preset) if preset_active else None
+
+    # --- Portfolio builders ---
     p1_config = render_portfolio_builder("Portfolio 1", "p1", scheme_df)
     p2_config = render_portfolio_builder("Portfolio 2", "p2", scheme_df)
+
+    # When a preset is selected, override the manually-entered configs
+    if preset_configs is not None:
+        p1_config = dict(preset_configs[0])
+        p2_config = dict(preset_configs[1])
+
+    # --- Benchmark ---
+    st.subheader("Benchmark")
+    bench_code = st.number_input(
+        "Scheme code",
+        min_value=0,
+        value=100484,
+        step=1,
+        key="bench_code",
+    )
+    bench_name = st.text_input(
+        "Benchmark name",
+        value="Nifty 50 Index",
+        key="bench_name",
+    )
+
+    # --- Settings ---
+    st.subheader("Settings")
+    start_date = st.date_input(
+        "Start date",
+        value=date(2015, 1, 1),
+        key="start_date",
+    )
+    end_date = st.date_input(
+        "End date",
+        value=date(2025, 12, 31),
+        key="end_date",
+    )
+    initial_amount = st.number_input(
+        "Initial amount (Rs)",
+        min_value=0,
+        value=1_000_000,
+        step=100_000,
+        key="initial_amount",
+    )
+    inflation_adjusted = st.checkbox(
+        "Inflation adjusted",
+        value=False,
+        key="inflation_adjusted",
+    )
+
+    # --- Run button ---
+    run_clicked = st.button("Run Backtest", type="primary", use_container_width=True)
 
 # ---------------------------------------------------------------------------
 # Main Area
 # ---------------------------------------------------------------------------
 
 st.title("PV Backtest Engine")
+
+if run_clicked:
+    st.session_state["config"] = {
+        "p1": p1_config,
+        "p2": p2_config,
+        "benchmark": {"scheme_code": bench_code, "name": bench_name},
+        "start_date": str(start_date),
+        "end_date": str(end_date),
+        "initial_amount": initial_amount,
+        "inflation_adjusted": inflation_adjusted,
+    }
+    st.info("Backtest configuration saved. (Run flow will be implemented in US-005.)")
+
 st.markdown("Configure and run a backtest")
