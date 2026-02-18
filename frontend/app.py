@@ -804,8 +804,35 @@ if "results" in st.session_state and st.session_state["results"] is not None:
         # Table 10: Comprehensive risk & return metrics — full width
         render_table(_tables[9])  # Table 10 (index 9)
 
+    # ------------------------------------------------------------------
+    # US-015 — Tables 11-16: Returns and drawdowns
+    # ------------------------------------------------------------------
+
+    if len(_tables) >= 16:
+        # Table 11: Annual returns — full width
+        render_table(_tables[10])  # Table 11 (index 10)
+
+        # Table 12: Monthly returns — in expander (large table)
+        with st.expander("Monthly Returns"):
+            render_table(_tables[11])  # Table 12 (index 11)
+
+        # Table 13: Stress period drawdowns — full width
+        render_table(_tables[12])  # Table 13 (index 12)
+
+        # Table 14: P1 worst 10 drawdowns — in expander
+        with st.expander("Portfolio 1 Worst 10 Drawdowns"):
+            render_table(_tables[13])  # Table 14 (index 13)
+
+        # Table 15: P2 worst 10 drawdowns — in expander
+        with st.expander("Portfolio 2 Worst 10 Drawdowns"):
+            render_table(_tables[14])  # Table 15 (index 14)
+
+        # Table 16: Benchmark worst 10 drawdowns — in expander
+        with st.expander("Benchmark Worst 10 Drawdowns"):
+            render_table(_tables[15])  # Table 16 (index 15)
+
     st.markdown("---")
-    st.info("Additional tables will be rendered in upcoming stories (US-015 – US-016).")
+    st.info("Additional tables will be rendered in upcoming stories (US-016).")
 
 elif "run_id" not in st.session_state:
     st.markdown("Configure and run a backtest")

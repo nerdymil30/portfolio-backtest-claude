@@ -516,3 +516,22 @@ uvicorn pv_backtest.api.app:app --port 8000
   - No expanders needed for this section — all tables displayed directly
   - The placeholder message now mentions only US-015 – US-016 for remaining tables
 ---
+
+## 2026-02-17 - US-015
+- Implemented Tables 11-16 (Returns and Drawdowns) section below Tables 7-10 in the results area
+- Table 11: Annual returns — full width
+- Table 12: Monthly returns — in collapsible st.expander() due to large size
+- Table 13: Stress period drawdowns — full width
+- Table 14: Portfolio 1 worst 10 drawdowns — in expander
+- Table 15: Portfolio 2 worst 10 drawdowns — in expander
+- Table 16: Benchmark worst 10 drawdowns — in expander
+- All tables rendered via render_table() using data from results['tables'] (0-indexed: indices 10-15)
+- Guard checks `len(_tables) >= 16` before rendering the section
+- Updated placeholder info message to reflect remaining story (US-016)
+- mypy typecheck passes
+- Files changed: frontend/app.py
+- **Learnings for future iterations:**
+  - Tables 11-16 follow the established pattern: guard → render with full-width or st.expander()
+  - Monthly returns (Table 12) and worst drawdowns (Tables 14-16) use st.expander() for collapsible display since they contain large/detailed data
+  - The placeholder message now mentions only US-016 for remaining tables
+---
