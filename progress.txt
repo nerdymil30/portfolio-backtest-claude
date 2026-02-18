@@ -1,0 +1,296 @@
+# Ralph Progress Log
+Started: Streamlit Frontend
+---
+
+## Codebase Patterns
+
+### Project Structure
+```
+ralph/
+├── pv_backtest/          # Core engine (DO NOT MODIFY)
+│   ├── api/app.py        # FastAPI endpoints
+│   ├── core/models.py    # Pydantic config models
+│   ├── outputs/
+│   │   ├── chart_builder.py   # 22 Highcharts JSON charts
+│   │   ├── table_builder.py   # 22 structured tables
+│   │   └── schemas.py         # ChartOutput, TableOutput models
+│   ├── metrics/          # Returns, risk, etc.
+│   └── simulation/       # SimulationEngine
+├── frontend/             # NEW — Streamlit app (create this)
+│   ├── app.py            # Main entry point
+│   ├── api_client.py     # HTTP client for FastAPI
+│   ├── chart_utils.py    # Highcharts→Plotly converter
+│   └── table_utils.py    # Table JSON→DataFrame converter
+├── metadata.parquet      # Scheme metadata (fallback for scheme search)
+├── prd.json              # User stories
+└── progress.txt          # This file
+```
+
+### FastAPI Endpoints (base: http://localhost:8000/api/v1)
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET | / | Health check |
+| GET | /api/v1/schemes/search?q=&limit=50&offset=0 | Search schemes |
+| POST | /api/v1/backtest/validate | Validate config |
+| POST | /api/v1/backtest/run | Run backtest |
+| GET | /api/v1/backtest/{run_id}/results | Full results (charts+tables+metrics) |
+| GET | /api/v1/backtest/{run_id}/chart/{chart_id} | Single chart (1-22) |
+| GET | /api/v1/backtest/{run_id}/table/{table_id} | Single table (1-22) |
+
+### BacktestConfig Request Shape (POST /backtest/run)
+```json
+{
+  "portfolios": [
+    {
+      "portfolio_id": "p1",
+      "name": "Portfolio 1",
+      "target_allocations": {"100471": 0.50, "100177": 0.50},
+      "rebalance": {"strategy": "quarterly"},
+      "dividends": {"reinvest": true},
+      "transaction_costs": {"buy_bps": 0, "sell_bps": 0}
+    },
+    {
+      "portfolio_id": "p2",
+      "name": "Portfolio 2",
+      "target_allocations": {"100033": 0.60, "100254": 0.40},
+      "rebalance": {"strategy": "annual"},
+      "dividends": {"reinvest": true},
+      "transaction_costs": {"buy_bps": 0, "sell_bps": 0}
+    }
+  ],
+  "benchmark": {"scheme_code": 100484, "name": "Nifty 50 Index"},
+  "initial_amount": 1000000,
+  "start_date": "2015-01-01",
+  "end_date": "2025-12-31",
+  "frequency": "ME",
+  "inflation_adjusted": false,
+  "cash_flows": [],
+  "data": {
+    "nav_history": "nav_history.parquet",
+    "metadata": "metadata.parquet",
+    "cpi": null,
+    "risk_free": null
+  }
+}
+```
+
+### /backtest/run Response
+```json
+{
+  "run_id": "uuid-string",
+  "status": "completed",
+  "summary": {
+    "portfolios": ["Portfolio 1", "Portfolio 2"],
+    "benchmark": "Nifty 50 Index",
+    "start_date": "2015-01-01",
+    "end_date": "2025-12-31"
+  }
+}
+```
+
+### /backtest/{run_id}/results Response
+```json
+{
+  "run_id": "string",
+  "status": "completed",
+  "charts": [ /* 22 Highcharts JSON objects */ ],
+  "tables": [ /* 22 TableOutput objects */ ],
+  "metrics": {
+    "p1": {"start_balance": 1000000, "end_balance": 3456789, "num_periods": 132},
+    "p2": {"start_balance": 1000000, "end_balance": 2345678, "num_periods": 132},
+    "benchmark": {"start_balance": 1000000, "end_balance": 3045285, "num_periods": 132}
+  },
+  "summary": { /* same as run response */ }
+}
+```
+
+### /backtest/validate Response
+```json
+{
+  "is_valid": true,
+  "errors": [],
+  "warnings": ["Some warning"]
+}
+```
+
+### /schemes/search Response
+```json
+[
+  {
+    "scheme_code": 100484,
+    "scheme_name": "Nippon India Index Fund - Nifty 50 Plan",
+    "fund_house": "Nippon India Mutual Fund",
+    "scheme_category": "Index Funds"
+  }
+]
+```
+
+### Highcharts JSON Chart Structure
+Each chart in results["charts"] is a Highcharts config object:
+```json
+{
+  "chart": {"type": "line|pie|column|bar|area"},
+  "title": {"text": "Chart Title"},
+  "xAxis": {
+    "type": "datetime|category",
+    "categories": ["2015", "2016", ...],
+    "title": {"text": "X Label"}
+  },
+  "yAxis": {
+    "title": {"text": "Y Label"},
+    "labels": {"format": "{value:.0%}"},
+    "reversed": false
+  },
+  "series": [
+    {
+      "name": "Series Name",
+      "type": "line|pie|column|bar|area",
+      "data": [[Date.UTC(2015, 0, 31), 1000000], ...]
+    }
+  ],
+  "tooltip": {"pointFormat": "..."},
+  "plotOptions": {},
+  "legend": {"enabled": true}
+}
+```
+
+**Date handling**: Datetime x-axis uses `Date.UTC(year, month_0indexed, day)` which
+produces a JavaScript timestamp in milliseconds. Convert with:
+`pd.to_datetime(timestamp, unit='ms')`
+
+BUT the actual data is a string like "Date.UTC(2015, 0, 31)" that needs parsing!
+Check the actual format — it may be raw millisecond timestamps or JS Date.UTC strings.
+
+### All 22 Charts
+| ID | Type | Description |
+|----|------|-------------|
+| 1 | Pie | Portfolio 1 Target Allocation |
+| 2 | Pie | Portfolio 2 Target Allocation |
+| 3 | Line | Portfolio Growth (P1, P2, Benchmark over time) |
+| 4 | Column | Annual Returns by year |
+| 5 | Pie | Style Allocation P1 (placeholder) |
+| 6 | Pie | Market Cap P1 (placeholder) |
+| 7 | Bar | Equity Sectors P1 (placeholder) |
+| 8 | Pie | FI Credit Quality P1 (placeholder) |
+| 9 | Bar | FI Maturity P1 (placeholder) |
+| 10 | Pie | Style Allocation P2 (placeholder) |
+| 11 | Pie | Market Cap P2 (placeholder) |
+| 12 | Bar | Equity Sectors P2 (placeholder) |
+| 13 | Column | Annualized Active Return |
+| 14 | Area | Cumulative Active Return Contribution |
+| 15 | Line | Rolling 36m Active Return P1 (dual axis) |
+| 16 | Line | Rolling 36m Active Return P2 (dual axis) |
+| 17 | Column | Return vs Benchmark Binned P1 |
+| 18 | Column | Return vs Benchmark Binned P2 |
+| 19 | Line | Drawdowns (inverted y-axis) |
+| 20 | Column | Annual Asset Returns (per scheme) |
+| 21 | Line | Rolling 3-Year Returns |
+| 22 | Line | Rolling 5-Year Returns |
+
+### All 22 Tables
+| ID | Description |
+|----|-------------|
+| 1 | Portfolio 1 Composition (Code, Name, Category, Allocation %) |
+| 2 | Portfolio 2 Composition |
+| 3 | Performance Summary (10 metrics × 3 entities) |
+| 4 | Trailing Returns (3M, YTD, 1Y, 3Y, 5Y + std dev) |
+| 5 | Holdings Style Analysis P1 |
+| 6 | Holdings Style Analysis P2 |
+| 7 | Cumulative Active Return (1Y, 3Y, 5Y) |
+| 8 | Up vs Down Market P1 |
+| 9 | Up vs Down Market P2 |
+| 10 | Comprehensive Risk & Return Metrics (31 metrics) |
+| 11 | Annual Returns + balances + per-scheme |
+| 12 | Monthly Returns + balances + per-scheme |
+| 13 | Stress Period Drawdowns |
+| 14 | P1 Worst 10 Drawdowns |
+| 15 | P2 Worst 10 Drawdowns |
+| 16 | Benchmark Worst 10 Drawdowns |
+| 17 | Per-scheme Performance Stats |
+| 18 | Per-scheme Trailing Returns |
+| 19 | Correlation Matrix |
+| 20 | Return Decomposition |
+| 21 | Risk Decomposition |
+| 22 | Rolling Returns Summary |
+
+### TableOutput Structure
+```python
+{
+  "caption": "Table Title",
+  "header_rows": [[{"text": "Col1", "rowspan": 1, "colspan": 1, "align_class": ""}]],
+  "body_rows": [["value1", "value2", ...]],
+  "footer_rows": [["Total", "100.0%"]] or null
+}
+```
+
+### Preset Portfolio Definitions (from portfolio_analysis)
+```
+P01 Large Cap:      102000/40%, 101635/30%, 100475/30% — quarterly rebalance
+P02 Small Cap:      100177/40%, 103360/30%, 102875/30% — quarterly rebalance
+P03 Deep Value:     100254/40%, 103098/30%, 101672/30% — annual rebalance
+P04 Flexi Growth:   100520/35%, 100669/35%, 103166/30% — quarterly rebalance
+P05 ELSS:           100175/35%, 100354/35%, 101979/30% — annual rebalance
+P06 Passive Index:  100484/34%, 100822/33%, 102272/33% — no rebalance
+P07 Mid Cap:        101065/35%, 101539/30%, 102528/35% — quarterly rebalance
+P08 Hybrid:         100356/35%, 103155/35%, 100081/30% — annual rebalance
+P09 Multi Cap:      100631/35%, 101228/35%, 101161/30% — quarterly rebalance
+P10 Focused:        103309/35%, 102756/35%, 104637/30% — quarterly rebalance
+
+Preset pairs (P1 vs P2): Large Cap vs Small Cap, Deep Value vs Flexi Growth,
+ELSS vs Passive Index, Mid Cap vs Aggressive Hybrid, Multi Cap vs Concentrated Focused
+
+Benchmark for all: scheme_code=100484, name="Nifty 50 Index"
+```
+
+### Rebalance Strategy Values
+The API accepts these strings for rebalance.strategy:
+- "none" — no rebalancing
+- "monthly" — monthly
+- "quarterly" — quarterly
+- "annual" — annual (also accepts "annually")
+
+### Python Environment
+- MUST use `pyvenv` to create/activate virtual environment
+- MUST use `uv pip install` for packages (never bare pip)
+- Virtual env is at .venv symlink in project root
+
+### Running the Streamlit App
+```bash
+pyvenv
+uv pip install streamlit plotly requests pandas
+streamlit run frontend/app.py
+```
+
+### Running the FastAPI Backend
+```bash
+pyvenv
+uvicorn pv_backtest.api.app:app --port 8000
+```
+
+### Critical Rules
+1. NEVER modify files in pv_backtest/ — the engine is complete
+2. All new code goes in frontend/ directory
+3. Charts are 0-indexed in the results["charts"] array (chart 1 = index 0)
+4. Tables are 0-indexed in the results["tables"] array (table 1 = index 0)
+5. The API requires exactly 2 portfolios in the config
+6. target_allocations values are decimals (0.40 not 40)
+7. scheme_code keys in target_allocations are strings, not integers
+8. Dates are strings in "YYYY-MM-DD" format
+9. frequency is always "ME" (month-end)
+
+---
+
+## 2026-02-17 - US-001
+- Created frontend/ directory at project root
+- Created frontend/app.py with wide layout, page title "PV Backtest Engine", sidebar with configuration placeholder, main area with "Configure and run a backtest" message
+- Created frontend/requirements.txt with streamlit>=1.30, plotly>=5.18, requests>=2.31, pandas>=2.0
+- App launches successfully with `streamlit run frontend/app.py`
+- mypy typecheck passes
+- Files changed: frontend/app.py, frontend/requirements.txt
+- **Learnings for future iterations:**
+  - The .py source files for pv_backtest are only available as .pyc on this branch — engine code is on ralph/portfolio-backtest-engine branch
+  - Streamlit app starts on port 8501 by default
+  - Use `--server.headless true` for non-interactive streamlit start
+  - macOS doesn't have `timeout` command — use Python subprocess for timed process control
+---

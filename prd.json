@@ -1,0 +1,307 @@
+{
+  "project": "PV Backtest Engine",
+  "branchName": "ralph/streamlit-frontend",
+  "description": "Streamlit Frontend — temporary browser-based UI for the PV Backtest Engine. Connects to the FastAPI backend via HTTP, allows configuring 2-portfolio backtests with scheme search and 5 preset pairs, runs simulations, and displays all 22 charts (Highcharts JSON converted to Plotly) and 22 tables.",
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Project scaffold and dependencies",
+      "description": "As a developer, I need the Streamlit project structure with all dependencies so the app can be installed and launched.",
+      "acceptanceCriteria": [
+        "Create frontend/ directory at project root (separate from pv_backtest/)",
+        "Create frontend/app.py as the main entry point",
+        "Create frontend/requirements.txt with: streamlit>=1.30, plotly>=5.18, requests>=2.31, pandas>=2.0",
+        "App launches with: streamlit run frontend/app.py",
+        "Page config: wide layout, title 'PV Backtest Engine'",
+        "Basic layout: sidebar for configuration, main area with placeholder 'Configure and run a backtest' message",
+        "Typecheck passes"
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-002",
+      "title": "API client module",
+      "description": "As a developer, I need a typed API client so the Streamlit app can communicate with the FastAPI backend cleanly.",
+      "acceptanceCriteria": [
+        "Create frontend/api_client.py",
+        "BacktestAPIClient class with configurable base_url (default http://localhost:8000)",
+        "Method search_schemes(query, limit=50) -> list[dict] calls GET /api/v1/schemes/search",
+        "Method validate(config) -> dict calls POST /api/v1/backtest/validate",
+        "Method run_backtest(config) -> dict calls POST /api/v1/backtest/run",
+        "Method get_results(run_id) -> dict calls GET /api/v1/backtest/{run_id}/results",
+        "Method get_chart(run_id, chart_id) -> dict calls GET /api/v1/backtest/{run_id}/chart/{chart_id}",
+        "Method get_table(run_id, table_id) -> dict calls GET /api/v1/backtest/{run_id}/table/{table_id}",
+        "Method health_check() -> bool calls GET / and returns True/False",
+        "All methods handle connection errors gracefully, returning None or raising a custom APIError",
+        "Typecheck passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-003",
+      "title": "Sidebar — portfolio builder for P1 and P2",
+      "description": "As a user, I want to configure two portfolios by searching for schemes, setting allocation weights, and choosing a rebalance strategy.",
+      "acceptanceCriteria": [
+        "Sidebar has two expanders: 'Portfolio 1' and 'Portfolio 2'",
+        "Each expander has: text input for portfolio name (default 'Portfolio 1'/'Portfolio 2')",
+        "Category filter dropdown populated from metadata categories (Large Cap, Small Cap, Mid Cap, Flexi Cap, Value, ELSS, Index, Multi Cap, Focused, Hybrid, Sectoral/Thematic)",
+        "Scheme multi-select filtered by selected category showing 'scheme_name (code)' format",
+        "For each selected scheme: a number input for allocation % (step 1.0, min 0, max 100)",
+        "Live validation: shows sum of allocations, green text if 100%, red if not",
+        "Rebalance strategy dropdown: None, Monthly, Quarterly, Annual",
+        "Scheme list fetched from API /schemes/search endpoint, falls back to loading metadata.parquet directly if API unavailable",
+        "Typecheck passes"
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "Metadata fallback: if API is down, read metadata.parquet from project root for scheme list. This is the only acceptable direct data access."
+    },
+    {
+      "id": "US-004",
+      "title": "Sidebar — presets, benchmark, and settings",
+      "description": "As a user, I want to quickly load preset portfolios and configure benchmark, dates, and initial amount.",
+      "acceptanceCriteria": [
+        "Preset dropdown at top of sidebar with options: Custom, Large Cap vs Small Cap, Deep Value vs Flexi Growth, ELSS vs Passive Index, Mid Cap vs Aggressive Hybrid, Multi Cap vs Concentrated Focused",
+        "Selecting a preset auto-populates both portfolio configs, benchmark, and settings",
+        "Preset definitions use exact scheme codes and allocations from portfolio_analysis/run_analysis.py: P01(102000/40,101635/30,100475/30), P02(100177/40,103360/30,102875/30), P03(100254/40,103098/30,101672/30), P04(100520/35,100669/35,103166/30), P05(100175/35,100354/35,101979/30), P06(100484/34,100822/33,102272/33), P07(101065/35,101539/30,102528/35), P08(100356/35,103155/35,100081/30), P09(100631/35,101228/35,101161/30), P10(103309/35,102756/35,104637/30)",
+        "Benchmark section: scheme code number input (default 100484) + name text input (default 'Nifty 50 Index')",
+        "Settings: start date picker (default 2015-01-01), end date picker (default 2025-12-31), initial amount number input (default 1000000, step 100000), inflation adjusted checkbox (default unchecked)",
+        "'Run Backtest' primary button at bottom of sidebar",
+        "Typecheck passes"
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "Preset rebalance types: P01=quarterly, P02=quarterly, P03=annual, P04=quarterly, P05=annual, P06=none, P07=quarterly, P08=annual, P09=quarterly, P10=quarterly"
+    },
+    {
+      "id": "US-005",
+      "title": "Run flow — validation, execution, and error handling",
+      "description": "As a user, I want to run a backtest and see clear progress, validation errors, or results.",
+      "acceptanceCriteria": [
+        "Clicking 'Run Backtest' first calls /backtest/validate endpoint",
+        "If validation fails: display errors in red st.error() boxes, warnings in yellow st.warning() boxes",
+        "If validation passes: show st.spinner('Running backtest...') and call /backtest/run",
+        "On success: store run_id in st.session_state, fetch results via /backtest/{run_id}/results",
+        "On API connection failure: show st.error with message including 'uvicorn pv_backtest.api.app:app --port 8000' start command",
+        "On any other error: show the error message in st.error()",
+        "Results cached in st.session_state so they survive Streamlit reruns",
+        "Typecheck passes"
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": "Session state keys: st.session_state['run_id'], st.session_state['results'], st.session_state['config']"
+    },
+    {
+      "id": "US-006",
+      "title": "Summary dashboard with metric cards",
+      "description": "As a user, I want to see key performance metrics at a glance when results are available.",
+      "acceptanceCriteria": [
+        "Displayed at top of main area when results exist in session state",
+        "Three columns: Portfolio 1, Portfolio 2, Benchmark",
+        "Each column shows 6 metric cards using st.metric(): End Value (Rs with commas), CAGR (% with delta vs benchmark), Sharpe Ratio (2dp), Max Drawdown (%), Volatility (ann %), Alpha (% — only for P1/P2)",
+        "Metrics extracted from the 'metrics' key of the results response",
+        "Column headers show portfolio names from config",
+        "Typecheck passes"
+      ],
+      "priority": 6,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-007",
+      "title": "Chart rendering utility — Highcharts JSON to Plotly",
+      "description": "As a developer, I need a utility that converts the engine's Highcharts JSON chart configs into Plotly figures for Streamlit.",
+      "acceptanceCriteria": [
+        "Create frontend/chart_utils.py",
+        "Function highcharts_to_plotly(chart_json: dict) -> go.Figure",
+        "Handles pie chart type -> go.Pie",
+        "Handles line/spline chart type -> go.Scatter with mode='lines'",
+        "Handles column/bar chart type -> go.Bar",
+        "Handles area/areaspline chart type -> go.Scatter with fill='tozeroy'",
+        "Handles dual-axis charts (two yAxis entries) -> secondary_y with make_subplots",
+        "Extracts series name, data, type from Highcharts JSON",
+        "Maps Highcharts xAxis.categories to Plotly x-axis labels",
+        "Handles datetime x-axis: timestamps in milliseconds -> pd.to_datetime(ts, unit='ms')",
+        "Sets chart title from title.text, axis labels from xAxis/yAxis title.text",
+        "Falls back gracefully: if conversion fails, returns a figure with error text annotation",
+        "Typecheck passes"
+      ],
+      "priority": 7,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-008",
+      "title": "Charts 1-4 — allocation pies, growth, annual returns",
+      "description": "As a user, I want to see portfolio allocation breakdowns, growth over time, and annual returns.",
+      "acceptanceCriteria": [
+        "Results area has a 'Charts' tab or section below the summary dashboard",
+        "Chart 1: Portfolio 1 allocation pie chart (scheme names + percentages)",
+        "Chart 2: Portfolio 2 allocation pie chart",
+        "Charts 1-2 displayed side by side in two columns",
+        "Chart 3: Portfolio growth line chart — 3 lines (P1, P2, Benchmark) on same axes",
+        "Chart 4: Annual returns grouped bar chart — one group per year, 3 bars (P1, P2, Benchmark)",
+        "Charts 3-4 displayed full width",
+        "All charts rendered via highcharts_to_plotly() using chart data from results['charts']",
+        "Typecheck passes"
+      ],
+      "priority": 8,
+      "passes": false,
+      "notes": "Charts are 0-indexed in results['charts'] array: chart 1 = index 0, chart 2 = index 1, etc."
+    },
+    {
+      "id": "US-009",
+      "title": "Charts 5-12 — style and sector analysis",
+      "description": "As a user, I want to see style allocation, market cap breakdown, sector exposure, and fixed income analysis.",
+      "acceptanceCriteria": [
+        "Chart 5: P1 style allocation pie (Stocks/Bonds/Other/Cash)",
+        "Chart 6: P1 equity market cap pie (Large/Mid/Small)",
+        "Chart 7: P1 equity sectors horizontal bar chart (11 sectors)",
+        "Chart 8: P1 fixed income credit quality pie",
+        "Chart 9: P1 fixed income maturity bar chart",
+        "Charts 10-12: Same as 5-7 but for Portfolio 2",
+        "Charts 5-6 and 10-11 in 2-column layout (P1 left, P2 right)",
+        "Charts 7 and 12 displayed full width",
+        "Charts 8-9 displayed side by side",
+        "All rendered via highcharts_to_plotly() — these charts use placeholder stub data from the engine",
+        "Typecheck passes"
+      ],
+      "priority": 9,
+      "passes": false,
+      "notes": "Charts 5-12 use placeholder/stub data from the engine. Just render whatever the API returns."
+    },
+    {
+      "id": "US-010",
+      "title": "Charts 13-18 — active return analysis",
+      "description": "As a user, I want to see active return decomposition, rolling active returns, and return distribution vs benchmark.",
+      "acceptanceCriteria": [
+        "Chart 13: Annualized active return column chart (P1 vs Bench, P2 vs Bench by year)",
+        "Chart 14: Cumulative active return contribution stacked area (P1 by scheme)",
+        "Chart 15: Rolling 36-month active return + tracking error dual-line for P1",
+        "Chart 16: Rolling 36-month active return + tracking error dual-line for P2",
+        "Chart 17: Return vs benchmark binned column for P1 (20 quantile bins)",
+        "Chart 18: Return vs benchmark binned column for P2",
+        "Charts 15-16 displayed side by side",
+        "Charts 17-18 displayed side by side",
+        "All rendered via highcharts_to_plotly() converter",
+        "Typecheck passes"
+      ],
+      "priority": 10,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-011",
+      "title": "Charts 19-22 — drawdowns and rolling returns",
+      "description": "As a user, I want to see drawdown history and rolling multi-year returns.",
+      "acceptanceCriteria": [
+        "Chart 19: Drawdowns line chart (P1, P2, Benchmark — inverted y-axis, all values <= 0) displayed full width",
+        "Chart 20: Annual asset returns column chart (per scheme, grouped by year) displayed full width",
+        "Chart 21: Rolling 3-year returns line chart (P1, P2, Benchmark)",
+        "Chart 22: Rolling 5-year returns line chart (P1, P2, Benchmark)",
+        "Charts 21-22 displayed side by side",
+        "All rendered via highcharts_to_plotly() converter",
+        "Typecheck passes"
+      ],
+      "priority": 11,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-012",
+      "title": "Table rendering utility",
+      "description": "As a developer, I need a utility that converts the engine's structured table format into pandas DataFrames for Streamlit display.",
+      "acceptanceCriteria": [
+        "Create frontend/table_utils.py",
+        "Function table_to_dataframe(table_json: dict) -> tuple[str, pd.DataFrame]",
+        "Extracts caption as the table title string",
+        "Parses header_rows (list of lists of TableCell dicts with text/rowspan/colspan) into column names, flattening multi-row headers",
+        "Parses body_rows (list of lists of values) into DataFrame rows",
+        "Handles footer_rows if present (appends as last rows)",
+        "Function render_table(table_json: dict, use_container_width=True) that displays caption as st.subheader() and DataFrame with st.dataframe()",
+        "Handles empty tables gracefully (shows 'No data available' message)",
+        "Typecheck passes"
+      ],
+      "priority": 12,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-013",
+      "title": "Tables 1-6 — holdings, performance summary, and style analysis",
+      "description": "As a user, I want to see portfolio compositions, summary performance, trailing returns, and style breakdowns.",
+      "acceptanceCriteria": [
+        "Results area has a 'Tables' tab or section",
+        "Table 1: Portfolio 1 holdings (Scheme Code, Name, Category, Allocation %)",
+        "Table 2: Portfolio 2 holdings",
+        "Tables 1-2 displayed side by side in two columns",
+        "Table 3: Performance summary (10 metrics x 3 entities) displayed full width",
+        "Table 4: Trailing returns (3M, YTD, 1Y, 3Y, 5Y annualized, Std Dev) displayed full width",
+        "Table 5: Portfolio 1 style analysis in an expander",
+        "Table 6: Portfolio 2 style analysis in an expander",
+        "All tables rendered via render_table() utility from results['tables'] array",
+        "Typecheck passes"
+      ],
+      "priority": 13,
+      "passes": false,
+      "notes": "Tables are 0-indexed in results['tables'] array: table 1 = index 0, etc."
+    },
+    {
+      "id": "US-014",
+      "title": "Tables 7-10 — active return, market conditions, comprehensive metrics",
+      "description": "As a user, I want to see active return by asset, up/down market analysis, and the full 32-metric comparison.",
+      "acceptanceCriteria": [
+        "Table 7: Active return by asset (1Y, 3Y, 5Y for each scheme vs benchmark) displayed full width",
+        "Table 8: Up vs down market analysis for P1",
+        "Table 9: Up vs down market analysis for P2",
+        "Tables 8-9 displayed side by side in two columns",
+        "Table 10: Comprehensive risk & return metrics (32 metrics x 3 entities) displayed full width",
+        "All tables rendered via render_table() utility",
+        "Typecheck passes"
+      ],
+      "priority": 14,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-015",
+      "title": "Tables 11-16 — returns and drawdowns",
+      "description": "As a user, I want to see detailed annual/monthly return tables, stress period performance, and worst drawdown events.",
+      "acceptanceCriteria": [
+        "Table 11: Annual returns (Year, Inflation, P1/P2/Bench returns + balances, per-scheme returns) displayed full width",
+        "Table 12: Monthly returns in a collapsible st.expander() due to large size",
+        "Table 13: Stress period drawdowns (Indian market stress events) displayed full width",
+        "Table 14: Portfolio 1 worst 10 drawdowns in an expander",
+        "Table 15: Portfolio 2 worst 10 drawdowns in an expander",
+        "Table 16: Benchmark worst 10 drawdowns in an expander",
+        "All tables rendered via render_table() utility",
+        "Typecheck passes"
+      ],
+      "priority": 15,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-016",
+      "title": "Tables 17-22 — per-scheme stats, correlation, decomposition, rolling",
+      "description": "As a user, I want to see individual scheme performance, correlation matrix, return/risk decomposition, and rolling return ranges.",
+      "acceptanceCriteria": [
+        "Table 17: Per-scheme performance stats (CAGR, Std Dev, Best/Worst Year, Max DD, Sharpe, Sortino) displayed full width",
+        "Table 18: Per-scheme trailing returns (3M, YTD, 1Y, 3Y, 5Y) displayed full width",
+        "Table 19: Correlation matrix displayed with background gradient styling via st.dataframe() or as a Plotly heatmap",
+        "Table 20: Return decomposition (per-scheme INR contribution) displayed full width",
+        "Table 21: Risk decomposition (per-scheme risk %) displayed full width",
+        "Table 22: Rolling returns summary (1Y, 3Y, 5Y, 7Y Avg/High/Low) displayed full width",
+        "All tables rendered via render_table() utility",
+        "Typecheck passes"
+      ],
+      "priority": 16,
+      "passes": false,
+      "notes": ""
+    }
+  ]
+}
