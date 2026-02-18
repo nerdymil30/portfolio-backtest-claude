@@ -462,3 +462,21 @@ uvicorn pv_backtest.api.app:app --port 8000
   - The placeholder message now only mentions tables (US-012 – US-016), since all chart stories are done
   - The consistent pattern for all chart sections: guard → subheader → render with full-width or st.columns(2) layout
 ---
+
+## 2026-02-17 - US-012
+- Created frontend/table_utils.py with table rendering utilities
+- `table_to_dataframe(table_json) -> tuple[str, pd.DataFrame]`: extracts caption and converts to DataFrame
+- `_flatten_headers(header_rows)`: handles multi-row headers with rowspan/colspan, joins multi-row text with " — " separator
+- `render_table(table_json, use_container_width=True)`: displays caption as st.subheader() and DataFrame with st.dataframe()
+- Handles empty tables gracefully with "No data available" info message
+- Footer rows appended as last rows of body when present
+- Helper functions `_cell_text`, `_cell_rowspan`, `_cell_colspan` handle both dict (TableCell) and plain string cells
+- mypy typecheck passes
+- Files changed: frontend/table_utils.py
+- **Learnings for future iterations:**
+  - Header cells are `TableCell` dicts with `text`, `rowspan`, `colspan`, `align_class` fields
+  - Body rows and footer rows are plain `list[Any]` — no TableCell wrapping
+  - Multi-row headers need grid-based flattening to handle rowspan/colspan properly
+  - Use `from table_utils import render_table, table_to_dataframe` in app.py for rendering tables in US-013+
+  - `st.dataframe(df, hide_index=True)` provides clean table display without row indices
+---
