@@ -308,3 +308,19 @@ uvicorn pv_backtest.api.app:app --port 8000
   - types-requests package is needed for mypy type stubs
   - The API base URL is http://localhost:8000, health check is at GET /, all other endpoints under /api/v1/
 ---
+
+## 2026-02-17 - US-003
+- Implemented sidebar portfolio builder with two expanders (Portfolio 1, Portfolio 2)
+- Each expander has: portfolio name text input, category filter dropdown, scheme multi-select, per-scheme allocation % inputs, live allocation sum validation (green/red), rebalance strategy dropdown
+- CATEGORY_MAP maps 11 simplified labels to actual scheme_category values from metadata.parquet
+- Scheme data loaded from API first (search_schemes with empty query), falls back to metadata.parquet
+- Both data sources cached with @st.cache_data(ttl=300)
+- render_portfolio_builder() function returns dict with name, allocations, rebalance for each portfolio
+- mypy typecheck passes
+- Files changed: frontend/app.py
+- **Learnings for future iterations:**
+  - metadata.parquet scheme_category values have specific prefixes like "Equity Scheme - " and "Other Scheme - " — must use exact match
+  - "Sectoral/ Thematic" has a space before the slash in the actual data
+  - The "All" category option aggregates across all mapped categories, not all rows in the parquet
+  - render_portfolio_builder returns config dict that downstream stories (US-004, US-005) will consume
+---

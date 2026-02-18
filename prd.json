@@ -57,7 +57,7 @@
         "Typecheck passes"
       ],
       "priority": 3,
-      "passes": false,
+      "passes": true,
       "notes": "Metadata fallback: if API is down, read metadata.parquet from project root for scheme list. This is the only acceptable direct data access."
     },
     {
