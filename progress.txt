@@ -294,3 +294,17 @@ uvicorn pv_backtest.api.app:app --port 8000
   - Use `--server.headless true` for non-interactive streamlit start
   - macOS doesn't have `timeout` command — use Python subprocess for timed process control
 ---
+
+## 2026-02-17 - US-002
+- Created frontend/api_client.py with BacktestAPIClient class
+- All 7 methods implemented: search_schemes, validate, run_backtest, get_results, get_chart, get_table, health_check
+- Custom APIError exception class with optional status_code
+- All methods handle ConnectionError gracefully (return None or False)
+- HTTPError raises APIError with status_code preserved
+- mypy --strict passes
+- Files changed: frontend/api_client.py
+- **Learnings for future iterations:**
+  - mypy strict mode requires explicit typing on params dicts passed to requests — `dict[str, str | int]` not inferred
+  - types-requests package is needed for mypy type stubs
+  - The API base URL is http://localhost:8000, health check is at GET /, all other endpoints under /api/v1/
+---
