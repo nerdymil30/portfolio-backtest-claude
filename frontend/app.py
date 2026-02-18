@@ -729,8 +729,33 @@ if "results" in st.session_state and st.session_state["results"] is not None:
             fig18 = highcharts_to_plotly(charts[17])  # Chart 18 (index 17)
             st.plotly_chart(fig18, use_container_width=True)
 
+    # ------------------------------------------------------------------
+    # US-011 — Charts 19-22: Drawdowns and rolling returns
+    # ------------------------------------------------------------------
+
+    if len(charts) >= 22:
+        st.markdown("---")
+        st.subheader("Drawdowns & Rolling Returns")
+
+        # Chart 19: Drawdowns line chart (inverted y-axis) — full width
+        fig19 = highcharts_to_plotly(charts[18])  # Chart 19 (index 18)
+        st.plotly_chart(fig19, use_container_width=True)
+
+        # Chart 20: Annual asset returns column chart — full width
+        fig20 = highcharts_to_plotly(charts[19])  # Chart 20 (index 19)
+        st.plotly_chart(fig20, use_container_width=True)
+
+        # Charts 21-22: Rolling 3-year and 5-year returns — side by side
+        roll3_col, roll5_col = st.columns(2)
+        with roll3_col:
+            fig21 = highcharts_to_plotly(charts[20])  # Chart 21 (index 20)
+            st.plotly_chart(fig21, use_container_width=True)
+        with roll5_col:
+            fig22 = highcharts_to_plotly(charts[21])  # Chart 22 (index 21)
+            st.plotly_chart(fig22, use_container_width=True)
+
     st.markdown("---")
-    st.info("Additional charts (19-22) and tables will be rendered in upcoming stories (US-011 – US-016).")
+    st.info("Tables will be rendered in upcoming stories (US-012 – US-016).")
 
 elif "run_id" not in st.session_state:
     st.markdown("Configure and run a backtest")

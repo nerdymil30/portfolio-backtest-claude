@@ -446,3 +446,19 @@ uvicorn pv_backtest.api.app:app --port 8000
   - The pattern is consistent: each chart section uses a guard (`len(charts) >= N`), a subheader, and column layouts for side-by-side charts
   - Charts 13-18 follow same rendering pattern as 1-12 — no new converter logic needed
 ---
+
+## 2026-02-17 - US-011
+- Implemented Charts 19-22 (Drawdowns & Rolling Returns) section below Active Return Analysis
+- Chart 19: Drawdowns line chart (inverted y-axis handled by chart_utils) — full width
+- Chart 20: Annual asset returns column chart (per scheme, grouped by year) — full width
+- Charts 21-22: Rolling 3-year and 5-year returns line charts — side by side
+- Guard checks `len(charts) >= 22` before rendering the section
+- Updated placeholder info message to reflect remaining stories (US-012 – US-016) — tables only
+- mypy typecheck passes
+- Files changed: frontend/app.py
+- **Learnings for future iterations:**
+  - All 22 charts are now rendered — chart rendering is complete
+  - Chart 19 (drawdowns) uses inverted y-axis which is handled by the `yAxis.reversed` detection in chart_utils.py
+  - The placeholder message now only mentions tables (US-012 – US-016), since all chart stories are done
+  - The consistent pattern for all chart sections: guard → subheader → render with full-width or st.columns(2) layout
+---
