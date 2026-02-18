@@ -341,3 +341,41 @@ uvicorn pv_backtest.api.app:app --port 8000
   - The preset override pattern: render widgets first (for Custom mode), then overwrite p1_config/p2_config if preset is active
   - st.date_input returns date objects — must str() them for JSON serialization
 ---
+
+## 2026-02-17 - US-005
+- Implemented full run flow: validate → run → fetch results, all with error handling
+- Added _build_api_config() helper to convert UI-level config (percentage allocations, display rebalance strings) to API payload format (decimal allocations, lowercase strategy)
+- Clicking "Run Backtest" calls /backtest/validate first; shows st.error() for errors, st.warning() for warnings
+- On validation pass, shows st.spinner("Running backtest...") and calls /backtest/run
+- On success, stores run_id and fetches full results via /backtest/{run_id}/results
+- Results cached in st.session_state["run_id"] and st.session_state["results"] so they survive Streamlit reruns
+- Connection failures show error message with uvicorn start command
+- APIError and generic exceptions both caught and displayed
+- mypy typecheck passes
+- Files changed: frontend/app.py
+- **Learnings for future iterations:**
+  - The _build_api_config helper converts UI percentages (40.0) to API decimals (0.40) and lowercases rebalance strategy strings
+  - Session state keys used: st.session_state["run_id"], st.session_state["results"], st.session_state["config"]
+  - Results display section checks for "results" in session_state — future stories (US-006+) should add their rendering inside that block
+  - The "Configure and run a backtest" placeholder only shows when no run_id exists yet
+---
+
+## 2026-02-17 - US-006
+- Implemented summary dashboard with metric cards at top of results area
+- Three columns: Portfolio 1, Portfolio 2, Benchmark — each showing 6 metric cards via st.metric()
+- Metrics displayed: End Value (Rs with commas), CAGR (% with delta vs benchmark), Sharpe Ratio, Max Drawdown, Volatility (Ann %), Alpha (P1/P2 only)
+- End Value extracted from results["metrics"] dict (end_balance field)
+- CAGR, Sharpe, Max Drawdown, Volatility, Alpha extracted by parsing Performance Summary table (table 3, index 2) from results["tables"]
+- Table parsing handles: header column mapping (detects P1/P2/Benchmark columns), metric name fuzzy matching, formatted string values
+- Benchmark metrics key uses "benchmark_<code>" pattern — handled with startswith("benchmark") check
+- Column headers show portfolio names from st.session_state["config"]
+- mypy typecheck passes
+- Files changed: frontend/app.py
+- **Learnings for future iterations:**
+  - results["metrics"] only has start_balance, end_balance, num_periods — detailed metrics must come from tables
+  - The benchmark key in results["metrics"] is "benchmark_<scheme_code>" (e.g. "benchmark_100484"), not just "benchmark"
+  - Table 3 (index 2) is the Performance Summary table with 10 metrics × 3 entities
+  - Table body_rows has metric label in column 0, values in subsequent columns matching header order
+  - Header cells are dicts with "text" key; body_rows cells are plain strings
+  - CAGR delta is computed by parsing the "%" suffix from both portfolio and benchmark CAGR values
+---

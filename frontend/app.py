@@ -475,8 +475,156 @@ if run_clicked:
 # ---------------------------------------------------------------------------
 
 if "results" in st.session_state and st.session_state["results"] is not None:
+    _results: dict[str, Any] = st.session_state["results"]
+    _cfg: dict[str, Any] = st.session_state.get("config", {})
+
     st.markdown("---")
-    st.subheader("Results")
-    st.info("Charts and tables will be rendered in upcoming stories (US-006 – US-016).")
+
+    # ------------------------------------------------------------------
+    # US-006 — Summary dashboard with metric cards
+    # ------------------------------------------------------------------
+
+    def _extract_summary_metrics(
+        results: dict[str, Any], config: dict[str, Any]
+    ) -> dict[str, dict[str, str]]:
+        """Extract key metrics from the Performance Summary table (table 3, index 2).
+
+        Returns a dict keyed by entity label ("p1", "p2", "benchmark") with
+        metric name -> formatted value string.
+        """
+        metrics_out: dict[str, dict[str, str]] = {
+            "p1": {}, "p2": {}, "benchmark": {}
+        }
+
+        # --- End Value from metrics dict ---
+        raw_metrics = results.get("metrics", {})
+        for key in raw_metrics:
+            entity: str | None = None
+            if key == "p1":
+                entity = "p1"
+            elif key == "p2":
+                entity = "p2"
+            elif key.startswith("benchmark"):
+                entity = "benchmark"
+            if entity is not None:
+                end_bal = raw_metrics[key].get("end_balance")
+                if end_bal is not None:
+                    metrics_out[entity]["end_value"] = f"Rs {end_bal:,.0f}"
+
+        # --- Parse Performance Summary table (index 2) ---
+        tables = results.get("tables", [])
+        if len(tables) > 2:
+            perf_table = tables[2]  # Table 3 = index 2
+            header_rows = perf_table.get("header_rows", [])
+            body_rows = perf_table.get("body_rows", [])
+
+            # Determine column mapping from header
+            # Headers typically: ["Metric", "Portfolio 1", "Portfolio 2", "Benchmark"]
+            col_entity_map: dict[int, str] = {}
+            if header_rows:
+                last_header = header_rows[-1]
+                for i, cell in enumerate(last_header):
+                    text = cell.get("text", "") if isinstance(cell, dict) else str(cell)
+                    text_lower = text.lower()
+                    if "portfolio 1" in text_lower or "p1" == text_lower:
+                        col_entity_map[i] = "p1"
+                    elif "portfolio 2" in text_lower or "p2" == text_lower:
+                        col_entity_map[i] = "p2"
+                    elif "benchmark" in text_lower or "nifty" in text_lower:
+                        col_entity_map[i] = "benchmark"
+
+            # Metric name mapping
+            metric_keys = {
+                "cagr": "cagr",
+                "sharpe": "sharpe",
+                "max drawdown": "max_dd",
+                "std dev": "volatility",
+                "volatility": "volatility",
+                "alpha": "alpha",
+            }
+
+            for row in body_rows:
+                if not row:
+                    continue
+                row_label = str(row[0]).lower().strip()
+                matched_key: str | None = None
+                for pattern, key in metric_keys.items():
+                    if pattern in row_label:
+                        matched_key = key
+                        break
+                if matched_key is None:
+                    continue
+                for col_idx, entity in col_entity_map.items():
+                    if col_idx < len(row):
+                        metrics_out[entity][matched_key] = str(row[col_idx])
+
+        return metrics_out
+
+    summary_metrics = _extract_summary_metrics(_results, _cfg)
+
+    # Determine portfolio names from config
+    p1_name = _cfg.get("p1", {}).get("name", "Portfolio 1")
+    p2_name = _cfg.get("p2", {}).get("name", "Portfolio 2")
+    bench_display = _cfg.get("benchmark", {}).get("name", "Benchmark")
+
+    st.subheader("Performance Summary")
+
+    col1, col2, col3 = st.columns(3)
+
+    def _render_metric_column(
+        col: Any,
+        label: str,
+        data: dict[str, str],
+        bench_data: dict[str, str],
+        is_benchmark: bool = False,
+    ) -> None:
+        """Render metric cards for one entity in a column."""
+        with col:
+            st.markdown(f"**{label}**")
+
+            # End Value
+            st.metric("End Value", data.get("end_value", "N/A"))
+
+            # CAGR with delta vs benchmark
+            cagr_val = data.get("cagr", "N/A")
+            cagr_delta: str | None = None
+            if not is_benchmark:
+                try:
+                    own = float(cagr_val.replace("%", "").replace(",", ""))
+                    bench_cagr = bench_data.get("cagr", "")
+                    bval = float(bench_cagr.replace("%", "").replace(",", ""))
+                    diff = own - bval
+                    cagr_delta = f"{diff:+.2f}%"
+                except (ValueError, AttributeError):
+                    cagr_delta = None
+            st.metric("CAGR", cagr_val, delta=cagr_delta)
+
+            # Sharpe Ratio
+            st.metric("Sharpe Ratio", data.get("sharpe", "N/A"))
+
+            # Max Drawdown
+            st.metric("Max Drawdown", data.get("max_dd", "N/A"))
+
+            # Volatility (Ann %)
+            st.metric("Volatility (Ann)", data.get("volatility", "N/A"))
+
+            # Alpha (only for portfolios)
+            if not is_benchmark:
+                st.metric("Alpha", data.get("alpha", "N/A"))
+
+    _render_metric_column(
+        col1, p1_name, summary_metrics["p1"], summary_metrics["benchmark"]
+    )
+    _render_metric_column(
+        col2, p2_name, summary_metrics["p2"], summary_metrics["benchmark"]
+    )
+    _render_metric_column(
+        col3, bench_display, summary_metrics["benchmark"], summary_metrics["benchmark"],
+        is_benchmark=True,
+    )
+
+    st.markdown("---")
+    st.info("Charts and tables will be rendered in upcoming stories (US-007 – US-016).")
+
 elif "run_id" not in st.session_state:
     st.markdown("Configure and run a backtest")
