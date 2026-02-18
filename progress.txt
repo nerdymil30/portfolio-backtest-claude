@@ -535,3 +535,23 @@ uvicorn pv_backtest.api.app:app --port 8000
   - Monthly returns (Table 12) and worst drawdowns (Tables 14-16) use st.expander() for collapsible display since they contain large/detailed data
   - The placeholder message now mentions only US-016 for remaining tables
 ---
+
+## 2026-02-17 - US-016
+- Implemented Tables 17-22 (Per-scheme stats, correlation, decomposition, rolling) section below Tables 11-16
+- Table 17: Per-scheme performance stats — full width
+- Table 18: Per-scheme trailing returns — full width
+- Table 19: Correlation matrix — rendered as Plotly heatmap with RdBu colorscale and text annotations (not st.dataframe)
+- Table 20: Return decomposition — full width
+- Table 21: Risk decomposition — full width
+- Table 22: Rolling returns summary — full width
+- Added `plotly.graph_objects` import and `table_to_dataframe` import to app.py for correlation heatmap
+- Guard checks `len(_tables) >= 22` before rendering the section
+- Removed placeholder info message (all stories complete)
+- mypy typecheck passes
+- Files changed: frontend/app.py
+- **Learnings for future iterations:**
+  - For correlation matrix (Table 19), use table_to_dataframe() to get raw DataFrame then render as Plotly heatmap for visual clarity
+  - The first column of the correlation table contains row labels (scheme names) — detect by trying pd.to_numeric on first column
+  - `from __future__ import annotations` causes `list[Any]` annotations to be deferred strings — mypy still checks them, use `[str(i) for i in range(...)]` instead of `list(range(...))` for `list[str]` typed vars
+  - All 22 tables are now rendered — table rendering is complete, all user stories are done
+---

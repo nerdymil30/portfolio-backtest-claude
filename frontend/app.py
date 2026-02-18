@@ -11,7 +11,8 @@ import streamlit as st
 
 from api_client import APIError, BacktestAPIClient
 from chart_utils import highcharts_to_plotly
-from table_utils import render_table
+import plotly.graph_objects as go  # type: ignore[import-untyped]
+from table_utils import render_table, table_to_dataframe
 
 st.set_page_config(
     page_title="PV Backtest Engine",
@@ -831,8 +832,72 @@ if "results" in st.session_state and st.session_state["results"] is not None:
         with st.expander("Benchmark Worst 10 Drawdowns"):
             render_table(_tables[15])  # Table 16 (index 15)
 
+    # ------------------------------------------------------------------
+    # US-016 — Tables 17-22: Per-scheme stats, correlation, decomposition, rolling
+    # ------------------------------------------------------------------
+
+    if len(_tables) >= 22:
+        # Table 17: Per-scheme performance stats — full width
+        render_table(_tables[16])  # Table 17 (index 16)
+
+        # Table 18: Per-scheme trailing returns — full width
+        render_table(_tables[17])  # Table 18 (index 17)
+
+        # Table 19: Correlation matrix — rendered as Plotly heatmap
+        _corr_caption, _corr_df = table_to_dataframe(_tables[18])  # Table 19 (index 18)
+        if _corr_caption:
+            st.subheader(_corr_caption)
+        if _corr_df.empty:
+            st.info("No data available")
+        else:
+            # Use first column as row labels if it contains non-numeric text
+            _corr_labels: list[str] = []
+            _corr_numeric = _corr_df.copy()
+            first_col = _corr_df.columns[0]
+            try:
+                pd.to_numeric(_corr_df[first_col])
+            except (ValueError, TypeError):
+                _corr_labels = _corr_df[first_col].astype(str).tolist()
+                _corr_numeric = _corr_df.drop(columns=[first_col])
+
+            # Convert to numeric for heatmap
+            _corr_vals = _corr_numeric.apply(
+                pd.to_numeric, errors="coerce"
+            )
+            _y_labels = _corr_labels if _corr_labels else [str(i) for i in range(len(_corr_vals))]
+            _x_labels = list(_corr_numeric.columns)
+
+            _hm_fig = go.Figure(
+                data=go.Heatmap(
+                    z=_corr_vals.values,
+                    x=_x_labels,
+                    y=_y_labels,
+                    colorscale="RdBu",
+                    zmid=0,
+                    text=_corr_vals.values,
+                    texttemplate="%{text:.2f}",
+                    hovertemplate="Row: %{y}<br>Col: %{x}<br>Value: %{z:.4f}<extra></extra>",
+                )
+            )
+            _hm_fig.update_layout(
+                title=None,
+                xaxis_title=None,
+                yaxis_title=None,
+                yaxis_autorange="reversed",
+                height=400 + len(_y_labels) * 20,
+            )
+            st.plotly_chart(_hm_fig, use_container_width=True)
+
+        # Table 20: Return decomposition — full width
+        render_table(_tables[19])  # Table 20 (index 19)
+
+        # Table 21: Risk decomposition — full width
+        render_table(_tables[20])  # Table 21 (index 20)
+
+        # Table 22: Rolling returns summary — full width
+        render_table(_tables[21])  # Table 22 (index 21)
+
     st.markdown("---")
-    st.info("Additional tables will be rendered in upcoming stories (US-016).")
 
 elif "run_id" not in st.session_state:
     st.markdown("Configure and run a backtest")
