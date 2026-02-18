@@ -695,8 +695,42 @@ if "results" in st.session_state and st.session_state["results"] is not None:
         fig12 = highcharts_to_plotly(charts[11])  # Chart 12 (index 11)
         st.plotly_chart(fig12, use_container_width=True)
 
+    # ------------------------------------------------------------------
+    # US-010 — Charts 13-18: Active return analysis
+    # ------------------------------------------------------------------
+
+    if len(charts) >= 18:
+        st.markdown("---")
+        st.subheader("Active Return Analysis")
+
+        # Chart 13: Annualized active return column chart — full width
+        fig13 = highcharts_to_plotly(charts[12])  # Chart 13 (index 12)
+        st.plotly_chart(fig13, use_container_width=True)
+
+        # Chart 14: Cumulative active return contribution stacked area — full width
+        fig14 = highcharts_to_plotly(charts[13])  # Chart 14 (index 13)
+        st.plotly_chart(fig14, use_container_width=True)
+
+        # Charts 15-16: Rolling 36-month active return (P1 and P2) — side by side
+        roll_col1, roll_col2 = st.columns(2)
+        with roll_col1:
+            fig15 = highcharts_to_plotly(charts[14])  # Chart 15 (index 14)
+            st.plotly_chart(fig15, use_container_width=True)
+        with roll_col2:
+            fig16 = highcharts_to_plotly(charts[15])  # Chart 16 (index 15)
+            st.plotly_chart(fig16, use_container_width=True)
+
+        # Charts 17-18: Return vs benchmark binned column (P1 and P2) — side by side
+        bin_col1, bin_col2 = st.columns(2)
+        with bin_col1:
+            fig17 = highcharts_to_plotly(charts[16])  # Chart 17 (index 16)
+            st.plotly_chart(fig17, use_container_width=True)
+        with bin_col2:
+            fig18 = highcharts_to_plotly(charts[17])  # Chart 18 (index 17)
+            st.plotly_chart(fig18, use_container_width=True)
+
     st.markdown("---")
-    st.info("Additional charts (13-22) and tables will be rendered in upcoming stories (US-010 – US-016).")
+    st.info("Additional charts (19-22) and tables will be rendered in upcoming stories (US-011 – US-016).")
 
 elif "run_id" not in st.session_state:
     st.markdown("Configure and run a backtest")
