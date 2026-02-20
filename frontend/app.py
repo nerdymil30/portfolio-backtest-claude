@@ -173,6 +173,29 @@ def get_filtered_schemes(
 # ---------------------------------------------------------------------------
 
 
+def _resolve_scheme_name(scheme_df: pd.DataFrame, code: int | str) -> str:
+    """Look up a scheme name from metadata, fall back to code string."""
+    code_int = int(code)
+    match = scheme_df[scheme_df["scheme_code"] == code_int]
+    if not match.empty:
+        return str(match.iloc[0]["scheme_name"])
+    return str(code_int)
+
+
+def render_preset_portfolio(
+    label: str, preset: dict[str, Any], scheme_df: pd.DataFrame
+) -> None:
+    """Render a read-only display of a preset portfolio's holdings."""
+    with st.expander(label, expanded=True):
+        st.markdown(f"**{preset['name']}**")
+        st.caption(f"Rebalance: {preset['rebalance']}")
+        for code_str, alloc in preset["allocations"].items():
+            name = _resolve_scheme_name(scheme_df, code_str)
+            st.markdown(f"- {name} (`{code_str}`) — **{alloc:.0f}%**")
+        total = sum(preset["allocations"].values())
+        st.markdown(f":green[Total: **{total:.0f}%** ✓]")
+
+
 def render_portfolio_builder(
     label: str, key_prefix: str, scheme_df: pd.DataFrame
 ) -> dict[str, Any]:
@@ -208,6 +231,23 @@ def render_portfolio_builder(
             key=f"{key_prefix}_schemes",
         )
 
+        # Track selection changes to reset allocations to equal-weight
+        n_selected = len(selected_labels)
+        prev_count_key = f"__{key_prefix}_prev_count"
+        prev_count = st.session_state.get(prev_count_key, 0)
+
+        if n_selected != prev_count:
+            # Selection changed — clear stored allocation values so defaults apply
+            for lbl in selected_labels:
+                code = label_to_code[lbl]
+                alloc_key = f"{key_prefix}_alloc_{code}"
+                if alloc_key in st.session_state:
+                    del st.session_state[alloc_key]
+            st.session_state[prev_count_key] = n_selected
+
+        # Equal-weight default: 100 / n_schemes, rounded to 1 decimal
+        default_alloc = round(100.0 / n_selected, 1) if n_selected > 0 else 0.0
+
         # Allocation inputs for each selected scheme
         allocations: dict[str, float] = {}
         for lbl in selected_labels:
@@ -216,7 +256,7 @@ def render_portfolio_builder(
                 f"Allocation % — {lbl}",
                 min_value=0.0,
                 max_value=100.0,
-                value=0.0,
+                value=default_alloc,
                 step=1.0,
                 key=f"{key_prefix}_alloc_{code}",
             )
@@ -278,13 +318,16 @@ with st.sidebar:
     preset_configs = _get_preset_config(preset) if preset_active else None
 
     # --- Portfolio builders ---
-    p1_config = render_portfolio_builder("Portfolio 1", "p1", scheme_df)
-    p2_config = render_portfolio_builder("Portfolio 2", "p2", scheme_df)
-
-    # When a preset is selected, override the manually-entered configs
     if preset_configs is not None:
+        # Show read-only preset display
+        render_preset_portfolio("Portfolio 1", preset_configs[0], scheme_df)
+        render_preset_portfolio("Portfolio 2", preset_configs[1], scheme_df)
         p1_config = dict(preset_configs[0])
         p2_config = dict(preset_configs[1])
+    else:
+        # Custom mode — full interactive builder
+        p1_config = render_portfolio_builder("Portfolio 1", "p1", scheme_df)
+        p2_config = render_portfolio_builder("Portfolio 2", "p2", scheme_df)
 
     # --- Benchmark ---
     st.subheader("Benchmark")
@@ -348,16 +391,16 @@ def _build_api_config(
     def _portfolio_payload(
         portfolio: dict[str, Any], portfolio_id: str
     ) -> dict[str, Any]:
-        # Convert percentage allocations (e.g. 40.0) to decimals (0.40)
+        # API expects percentage allocations (e.g. 40.0), not decimals
         allocs = {
-            str(k): v / 100.0 for k, v in portfolio["allocations"].items()
+            str(k): float(v) for k, v in portfolio["allocations"].items()
         }
         strategy = str(portfolio.get("rebalance", "None")).lower()
         return {
             "portfolio_id": portfolio_id,
             "name": portfolio.get("name", portfolio_id),
             "target_allocations": allocs,
-            "rebalance": {"strategy": strategy},
+            "rebalance": {"type": strategy},
             "dividends": {"reinvest": True},
             "transaction_costs": {"buy_bps": 0, "sell_bps": 0},
         }

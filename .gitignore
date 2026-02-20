@@ -11,3 +11,23 @@ progress.txt
 
 #Claude
 .claude/
+
+# Python
+.venv
+**/__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+*.egg
+
+# Data files
+*.parquet
+
+# Local/scratch files
+examples.py
+portfolio_analysis/
+portfolio_backtest_app_spec_phase1.txt
+prd-base.json
+progress-base.txt
+sample_config.yaml
+tasks/
